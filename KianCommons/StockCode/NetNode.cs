@@ -1252,11 +1252,11 @@ namespace KianCommons.StockCode {
             int iSegment = 0;
             int ConnectCount = 0;
             bool hasSegments = false;
-            bool canBeMiddle = false;
-            bool bCompatibleButNodeMiddle = false;
+            bool middle = false;
+            bool bend = false;
             bool isAsymForward = false;
             bool isAsymBackward = false;
-            bool needsJunctionFlag = false;
+            bool junction = false;
             bool hasCurvedSegment = false;
             bool hasStraightSegment = false;
             bool bCompatibleAndStart2End = false;
@@ -1268,8 +1268,8 @@ namespace KianCommons.StockCode {
             int prev_m_forwardVehicleLaneCount = 0;
             NetInfo infoNode = null;
             float num5 = -1E+07f;
-            for (int i = 0; i < 8; i++) {
-                ushort segmentID = This.GetSegment(i);
+            for (int segmentIndex = 0; segmentIndex < 8; segmentIndex++) {
+                ushort segmentID = This.GetSegment(segmentIndex);
                 if (segmentID != 0) {
                     NetInfo infoSegment = segmentID.ToSegment().Info;
                     float nodeInfoPriority = infoSegment.m_netAI.GetNodeInfoPriority(segmentID, ref segmentID.ToSegment());
@@ -1290,8 +1290,8 @@ namespace KianCommons.StockCode {
                 }
             }
             bool bStartNodeFirst = false;
-            for (int j = 0; j < 8; j++) {
-                ushort segmentID = This.GetSegment(j);
+            for (int segmentIndex = 0; segmentIndex < 8; segmentIndex++) {
+                ushort segmentID = This.GetSegment(segmentIndex);
                 if (segmentID != 0) {
                     iSegment++;
                     ushort startNodeID = segmentID.ToSegment().m_startNode;
@@ -1317,8 +1317,8 @@ namespace KianCommons.StockCode {
                         backwardVehicleLaneCount = infoSegment.m_forwardVehicleLaneCount;
                         forwardVehicleLaneCount = infoSegment.m_backwardVehicleLaneCount;
                     }
-                    for (int k = j + 1; k < 8; k++) {
-                        ushort segmentID2 = This.GetSegment(k);
+                    for (int segmentIndex2 = segmentIndex + 1; segmentIndex2 < 8; segmentIndex2++) {
+                        ushort segmentID2 = This.GetSegment(segmentIndex2);
                         if (segmentID2 != 0) {
                             NetInfo infoSegment2 = segmentID2.ToSegment().Info;
                             ItemClass connectionClass2 = infoSegment2.GetConnectionClass();
@@ -1332,10 +1332,10 @@ namespace KianCommons.StockCode {
                                         ConnectCount++;
                                     }
                                 } else {
-                                    needsJunctionFlag = true;
+                                    junction = true;
                                 }
                             } else {
-                                needsJunctionFlag = true;
+                                junction = true;
                             }
                         }
                     }
@@ -1370,40 +1370,40 @@ namespace KianCommons.StockCode {
                             } else {
                                 isAsymBackward = true;
                             }
-                            bCompatibleButNodeMiddle = true;
+                            bend = true;
                         } else if (dot < -0.999f) // straight.
                           {
-                            canBeMiddle = true;
+                            middle = true;
                         } else {
-                            bCompatibleButNodeMiddle = true;
+                            bend = true;
                         }
                         bCompatibleAndStart2End = (bStartNode != bStartNodeFirst);
                     } else {
-                        needsJunctionFlag = true;
+                        junction = true;
                     }
                     prevInfo = infoSegment;
                     prev_backwardVehicleLaneCount = backwardVehicleLaneCount;
                     prev_m_forwardVehicleLaneCount = forwardVehicleLaneCount;
                 }
             }
-            if (!infoNode.m_enableMiddleNodes && canBeMiddle) {
-                bCompatibleButNodeMiddle = true;
+            if (!infoNode.m_enableMiddleNodes && middle) {
+                bend = true;
             }
-            if (!infoNode.m_enableBendingNodes && bCompatibleButNodeMiddle) {
-                needsJunctionFlag = true;
+            if (!infoNode.m_enableBendingNodes && bend) {
+                junction = true;
             }
             if (infoNode.m_requireContinuous && (This.m_flags & NetNode.Flags.Untouchable) != NetNode.Flags.None) {
-                needsJunctionFlag = true;
+                junction = true;
             }
-            if (infoNode.m_requireContinuous && !bCompatibleAndStart2End && (canBeMiddle || bCompatibleButNodeMiddle)) {
-                needsJunctionFlag = true;
+            if (infoNode.m_requireContinuous && !bCompatibleAndStart2End && (middle || bend)) {
+                junction = true;
             }
             NetNode.Flags flags = This.m_flags & ~(NetNode.Flags.End | NetNode.Flags.Middle | NetNode.Flags.Bend | NetNode.Flags.Junction | NetNode.Flags.Moveable | NetNode.Flags.AsymForward | NetNode.Flags.AsymBackward);
             if ((flags & NetNode.Flags.Outside) != NetNode.Flags.None) {
                 This.m_flags = flags;
-            } else if (needsJunctionFlag) {
+            } else if (junction) {
                 This.m_flags = (flags | NetNode.Flags.Junction);
-            } else if (bCompatibleButNodeMiddle) {
+            } else if (bend) {
                 if (isAsymForward) {
                     flags |= NetNode.Flags.AsymForward;
                 }
@@ -1411,7 +1411,7 @@ namespace KianCommons.StockCode {
                     flags |= NetNode.Flags.AsymBackward;
                 }
                 This.m_flags = (flags | NetNode.Flags.Bend);
-            } else if (canBeMiddle) {
+            } else if (middle) {
                 if ((!hasCurvedSegment || !hasStraightSegment) && (This.m_flags & (NetNode.Flags.Untouchable | NetNode.Flags.Double)) == NetNode.Flags.None && allConnectedSegmentsAreFlat && CanModify) {
                     flags |= NetNode.Flags.Moveable;
                 }
@@ -1669,7 +1669,7 @@ namespace KianCommons.StockCode {
                 data.m_dataMatrix1.SetRow(3, data.m_dataMatrix1.GetRow(3) + new Vector4(0.2f, 0.2f, 0.2f, 0.2f));
                 data.m_dataVector0 = new Vector4(0.5f / info.m_halfWidth, 1f / info.m_segmentLength, 0.5f - info.m_pavementWidth / info.m_halfWidth * 0.5f, info.m_pavementWidth / info.m_halfWidth * 0.5f);
                 data.m_dataVector1 = centerPos - data.m_position;
-                data.m_dataVector1.w = (data.m_dataMatrix0.m31 + data.m_dataMatrix0.m32 + data.m_extraData.m_dataMatrix2.m31 + data.m_extraData.m_dataMatrix2.m32 + data.m_extraData.m_dataMatrix3.m31 + data.m_extraData.m_dataMatrix3.m32 + data.m_dataMatrix1.m31 + data.m_dataMatrix1.m32) * 0.125f;
+                data.m_dataVector1.w = (data.m_dataMatrix0.m31 + data.m_dataMatrix0.m32 + data.m_extraData.m_dataMatrix2.m31 + data.m_extraData.m_dataMatrix2.m32 + data.m_extraData.m_dataMatrix3.m31 + data.m_extraData.m_dataMatrix3.m32 + data.m_dataMatrix1.m31 + data.m_dataMatrix1.m32) * 0.125f; // average
                 data.m_dataVector2 = new Vector4(info.m_pavementWidth / info.m_halfWidth * 0.5f, 1f, info.m_pavementWidth / info.m_halfWidth * 0.5f, 1f);
             }
             Vector4 colorLocation;

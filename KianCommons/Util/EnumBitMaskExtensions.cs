@@ -36,32 +36,33 @@ namespace KianCommons {
         public static int CountOnes(int value) {
             int count = 0;
             while(value != 0) {
+                if ((value & 1) != 0) count++;
                 value >>= 1;
-                count++;
             }
             return count;
         }
         public static int CountOnes(long value) {
             int count = 0;
             while(value != 0) {
+                if ((value & 1) != 0) count++;
                 value >>= 1;
-                count++;
             }
             return count;
         }
         public static int CountOnes(uint value) {
             int count = 0;
             while(value != 0) {
+                if ((value & 1) != 0) count++;
                 value >>= 1;
-                count++;
             }
             return count;
         }
         public static int CountOnes(ulong value) {
             int count = 0;
             while(value != 0) {
+                if ((value & 1) != 0) count++;
                 value >>= 1;
-                count++;
+                
             }
             return count;
         }
@@ -88,7 +89,13 @@ namespace KianCommons {
             if (!Enum.GetUnderlyingType(type).IsInteger())
                 throw new Exception($"Type '{type.FullName}' is not integer based enum.");
         }
+
+        public static void SetFlagsRef<T>(ref this T value, T flags, bool on) where T : struct, IConvertible {
+            value = value.SetFlags(flags, on: on);
+        }
+
         internal static bool IsFlagSet(this NetInfo.Direction value, NetInfo.Direction flag) => (value & flag) != 0;
+        internal static bool IsFlagSet(this NetInfo.ConnectGroup value, NetInfo.ConnectGroup flag) => (value & flag) != 0;
         internal static bool IsFlagSet(this NetInfo.LaneType value, NetInfo.LaneType flag) => (value & flag) != 0;
         internal static bool IsFlagSet(this VehicleInfo.VehicleType value, VehicleInfo.VehicleType flag) => (value & flag) != 0;
         internal static bool IsFlagSet(this NetNode.Flags value, NetNode.Flags flag) => (value & flag) != 0;

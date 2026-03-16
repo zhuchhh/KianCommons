@@ -271,7 +271,7 @@ namespace KianCommons.Patches {
             }
             if (n != counter) {
                 if (throwOnError == true) {
-                    throw new InstructionNotFoundException($"count: found={n} requested={count}");
+                    throw new InstructionNotFoundException($"count: found={n} requested={count} predicate={predicate.Method}");
                 } else {
                     if (VERBOSE)
                         Log("Did not found instruction[s].\n" + Environment.StackTrace);
@@ -371,8 +371,8 @@ namespace KianCommons.Patches {
                     throw new Exception("Bad Instructions:\n" + insertion.IL2STR());
             if (VERBOSE)
                 Log($"Insert point:\n between: <{codes[index - 1]}>  and  <{codes[index]}>");
-
-            MoveLabels(codes[index], insertion[0]);
+            if(moveLabels)
+                MoveLabels(codes[index], insertion[0]);
             codes.InsertRange(index, insertion);
 
             if (VERBOSE) {
@@ -391,9 +391,10 @@ namespace KianCommons.Patches {
     }
 
     internal static class TranspilerExtensions {
-        public static void InsertInstructions(
+        public static int InsertInstructions(
             this List<CodeInstruction> codes, int index, CodeInstruction[] insertion, bool moveLabels = true) {
             TranspilerUtils.InsertInstructions(codes, insertion, index, moveLabels);
+            return codes.Count;
         }
 
         public static void InsertInstructions(
@@ -495,10 +496,12 @@ namespace KianCommons.Patches {
                 return method.GetMethodBody().LocalVariables[2].LocalType == type;
             } else if (code.opcode == OpCodes.Ldloc_3) {
                 return method.GetMethodBody().LocalVariables[3].LocalType == type;
+            } else if (code.operand is LocalBuilder lb) {
+                return lb.LocalType == type;
             } else {
-                return code.operand is LocalBuilder lb && lb.LocalType == type;
+                return method.GetMethodBody().LocalVariables[(int)code.operand].LocalType == type;
             }
-            
+
         }
 
         /// <summary>
@@ -506,17 +509,16 @@ namespace KianCommons.Patches {
         /// </summary>
         /// <param name="type">type of variable being loaded</param>
         /// <param name="method">method containing the local variable</param>
-        public static bool IsLdLocA(this CodeInstruction code, Type type, out int loc) {
+        public static bool IsLdLocA(this CodeInstruction code, Type type, MethodBase method) {
             bool isldloca =
                 code.opcode == OpCodes.Ldloca ||
                 code.opcode == OpCodes.Ldloca_S;
-            if (isldloca && code.operand is LocalBuilder lb && lb.LocalType == type) {
-                loc = lb.LocalIndex;
-                return true;
+            if (!isldloca) return false;
+            if (code.operand is LocalBuilder lb) {
+                return lb.LocalType == type;
+            } else {
+                return method.GetMethodBody().LocalVariables[(int)code.operand].LocalType == type;
             }
-            loc = -1;
-            return false;
-
         }
 
         public static bool IsStLoc(this CodeInstruction code, Type type, MethodBase method) {
@@ -530,8 +532,10 @@ namespace KianCommons.Patches {
                 return method.GetMethodBody().LocalVariables[2].LocalType == type;
             } else if (code.opcode == OpCodes.Stloc_3) {
                 return method.GetMethodBody().LocalVariables[3].LocalType == type;
+            } else if (code.operand is LocalBuilder lb) {
+                return lb.LocalType == type;
             } else {
-                return code.operand is LocalBuilder lb && lb.LocalType == type;
+                return method.GetMethodBody().LocalVariables[(int)code.operand].LocalType == type;
             }
         }
 
@@ -565,10 +569,22 @@ namespace KianCommons.Patches {
                 && str == value;
         }
 
+        /// <param name="method">method name(excluding class name)</param>
         public static bool Calls(this CodeInstruction code, string method) {
             if (method is null) throw new ArgumentNullException(nameof(method));
             if (code.opcode != OpCodes.Call && code.opcode != OpCodes.Callvirt) return false;
             return (code.operand as MethodBase)?.Name == method;
         }
+
+        public static bool Calls(this CodeInstruction code, MethodBase method) {
+            if (method == null)
+                throw new ArgumentNullException("method");
+
+            if (code.opcode != OpCodes.Call && code.opcode != OpCodes.Callvirt)
+                return false;
+
+            return object.Equals(code.operand, method);
+        }
+
     }
 }

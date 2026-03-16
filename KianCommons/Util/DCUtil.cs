@@ -35,7 +35,7 @@ namespace KianCommons {
         // TODO add wide narrow center single for tram and trolley
         public const NetInfo.ConnectGroup DOUBLE =
             NetInfo.ConnectGroup.DoubleMetro | NetInfo.ConnectGroup.DoubleMonorail | NetInfo.ConnectGroup.DoubleTrain |
-            NetInfo.ConnectGroup.NarrowTram | NetInfo.ConnectGroup.WideTram |
+            NetInfo.ConnectGroup.NarrowTram | NetInfo.ConnectGroup.WideTram | NetInfo.ConnectGroup.LargeWideTram |
             NetInfo.ConnectGroup.NarrowTrolleybus | NetInfo.ConnectGroup.WideTrolleybus;
 
         public const NetInfo.ConnectGroup SINGLE =
@@ -50,7 +50,8 @@ namespace KianCommons {
             NetInfo.ConnectGroup.CenterTram |
             NetInfo.ConnectGroup.SingleTram |
             NetInfo.ConnectGroup.NarrowTram |
-            NetInfo.ConnectGroup.WideTram;
+            NetInfo.ConnectGroup.WideTram |
+            NetInfo.ConnectGroup.LargeWideTram;
         public const NetInfo.ConnectGroup TRAIN =
             NetInfo.ConnectGroup.DoubleTrain |
             NetInfo.ConnectGroup.SingleTrain |
@@ -63,7 +64,7 @@ namespace KianCommons {
             NetInfo.ConnectGroup.DoubleMetro |
             NetInfo.ConnectGroup.SingleMetro |
             NetInfo.ConnectGroup.MetroStation;
-        public const NetInfo.ConnectGroup TROLLY =
+        public const NetInfo.ConnectGroup TROLLEY =
             NetInfo.ConnectGroup.CenterTrolleybus |
             NetInfo.ConnectGroup.SingleTrolleybus |
             NetInfo.ConnectGroup.NarrowTrolleybus |
@@ -85,7 +86,7 @@ namespace KianCommons {
             if ((flags & MONORAIL) != 0) {
                 ret |= VehicleInfo.VehicleType.Monorail;
             }
-            if ((flags & TROLLY) != 0) {
+            if ((flags & TROLLEY) != 0) {
                 ret |= VehicleInfo.VehicleType.Trolleybus;
             }
             return ret;

@@ -61,8 +61,6 @@ namespace KianCommons.Serialization {
     internal static class SerializationUtil {
         public static Version DeserializationVersion;
 
-
-
         static BinaryFormatter GetBinaryFormatter(SerializationBinder binder = null) {
             var ret = new BinaryFormatter { AssemblyFormat = FormatterAssemblyStyle.Simple };
             if(binder != null) {
@@ -85,8 +83,6 @@ namespace KianCommons.Serialization {
             catch (Exception e) {
                 Log.Exception(e, showInPanel: false);
                 return null;
-            } finally {
-                DeserializationVersion = null;
             }
         }
 
@@ -112,7 +108,9 @@ namespace KianCommons.Serialization {
         }
 
         public static void GetObjectProperties(SerializationInfo info, object instance) {
-            var properties = instance.GetType().GetProperties(ReflectionHelpers.COPYABLE).Where(field => !field.HasAttribute<NonSerialized2Attribute>());
+            var properties = instance.GetType().GetProperties(ReflectionHelpers.COPYABLE).Where(
+                p => p.GetSetMethod() != null && p.GetGetMethod() != null &&
+                !p.HasAttribute<NonSerialized2Attribute>());
             foreach (PropertyInfo p in properties) {
                 var type = p.GetType();
                 if (type == typeof(Vector3)) {

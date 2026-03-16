@@ -608,17 +608,20 @@ namespace KianCommons.StockCode {
             }
         }
 
+        /// <param name="heightOffset"></param>
+        /// <param name="leftSide">going toward the node</param>
+        /// <param name="smooth">outputs true on middle nodes</param>
         public void CalculateCorner(ushort segmentID, bool heightOffset, bool start, bool leftSide, out Vector3 cornerPos, out Vector3 cornerDirection, out bool smooth) {
             NetInfo info = this.Info;
             NetManager instance = Singleton<NetManager>.instance;
-            ushort startNodeID = (!start) ? this.m_endNode : this.m_startNode;
-            ushort num2 = (!start) ? this.m_startNode : this.m_endNode;
-            Vector3 position = instance.m_nodes.m_buffer[(int)startNodeID].m_position;
-            Vector3 position2 = instance.m_nodes.m_buffer[(int)num2].m_position;
-            Vector3 startDir = (!start) ? this.m_endDirection : this.m_startDirection;
-            Vector3 endDir = (!start) ? this.m_startDirection : this.m_endDirection;
+            ushort startNodeID = this.GetNodeID(start); // bezier start (beizer.a)
+            ushort endNodeID = this.getNodeID(!start); // bezier end (beizer.d)
+            Vector3 startPos = startNodeID.ToNode().m_position;
+            Vector3 endPos = endNodeID.ToNode().m_position;
+            Vector3 startDir = this.GetDirection(startNodeID);
+            Vector3 endDir = this.GetDirection(endNodeID);
             NetSegment.CalculateCorner(info,
-                position, position2,
+                startPos, endPos,
                 startDir, endDir,
                 null, Vector3.zero, Vector3.zero, Vector3.zero,
                 null, Vector3.zero, Vector3.zero, Vector3.zero,
@@ -626,6 +629,21 @@ namespace KianCommons.StockCode {
                 heightOffset, leftSide, out cornerPos, out cornerDirection, out smooth);
         }
 
+        /// <summary>
+        /// start refers to start of the bezier (biezier.a). it is not referring to startNode
+        /// </summary>
+        /// <param name="info">NetInfo of segment</param>
+        /// <param name="startPos">node position of start of the bezier (where corner is calculated)</param>
+        /// <param name="endPos">node position of start of the bezier</param>
+        /// <param name="startDir">direction at start of the bezier</param>
+        /// <param name="endDir">direction at end of the bezier</param>
+        /// <param name="ignoreSegmentID">segmentID to calculated corner</param>
+        /// <param name="startNodeID">node at which to calculated corner</param>
+        /// <param name="heightOffset"></param>
+        /// <param name="leftSide">going toward the node</param>
+        /// <param name="cornerPos"></param>
+        /// <param name="cornerDirection"></param>
+        /// <param name="smooth">outputs true for middle nodes</param>
         public static void CalculateCorner(NetInfo info,
             Vector3 startPos, Vector3 endPos,
             Vector3 startDir, Vector3 endDir,
@@ -726,7 +744,7 @@ namespace KianCommons.StockCode {
                 Bezier2 sideBezier2XZ = Bezier2.XZ(sideBezier2);
                 float t1 = -1f;
                 float t2 = -1f;
-                bool sameSide = false;
+                bool lessThan140 = false;
                 int iExtraInfos;
                 if(extraInfo1 != null) {
                     if(extraInfo2 != null) {
@@ -840,7 +858,10 @@ namespace KianCommons.StockCode {
                                 continue;
                             }
                         }
-                        if (VectorUtil.DetXZ(cornerDirection, otherStartDir) > 0f == leftSide) {
+
+                        float det = VectorUtil.DetXZ(cornerDirection, otherStartDir);
+                        bool lessThan180 = det > 0f == leftSide;
+                        if (lessThan180) {
                             // same side
                             Bezier3 otherSideBezier = default;
                             float otherSideScale = Mathf.Max(qw, otherNetInfo.m_halfWidth);
@@ -858,14 +879,15 @@ namespace KianCommons.StockCode {
                             CalculateMiddlePoints(otherSideBezier.a, otherStartDir, otherSideBezier.d, otherEndDir, smoothStart: false, smoothEnd: false, out otherSideBezier.b, out otherSideBezier.c);
                             Bezier2 otherSideBezierXZ = Bezier2.XZ(otherSideBezier);
                             if (sideBezierXZ.Intersect(otherSideBezierXZ, out var t0, out _, 6)) {
-                                t1 = Mathf.Max(t1, t0);
+                                t1 = Mathf.Max(a: t1, t0);
                             } else if (sideBezierXZ.Intersect(otherSideBezierXZ.a, otherSideBezierXZ.a - VectorUtils.XZ(otherStartDir) * 16f, out t0, out _, 6)) {
                                 t1 = Mathf.Max(t1, t0);
                             } else if (otherSideBezierXZ.Intersect(sideBezierXZ.d + (sideBezierXZ.d - sideBezier2XZ.d) * 0.01f, sideBezier2XZ.d, out t0, out _, 6)) {
                                 t1 = Mathf.Max(t1, 1f);
                             }
-                            if (cornerDirection.x * otherStartDir.x + cornerDirection.z * otherStartDir.z >= -0.75f) {
-                                sameSide = true;
+                            if (VectorUtils.DotXZ(cornerDirection, otherStartDir ) >= -0.75f) {
+                                // angle less than 140
+                                lessThan140 = true;
                             }
                             continue;
                         } else {
@@ -900,11 +922,7 @@ namespace KianCommons.StockCode {
                             }
                         }
                     }
-                    if (flags.IsFlagSet(NetNode.Flags.Junction)) {
-                        if (!sameSide) {
-                            t1 = Mathf.Max(t1, t2);
-                        }
-                    } else if (flags.IsFlagSet(NetNode.Flags.Bend) && !sameSide) {
+                    if (flags.IsFlagSet(NetNode.Flags.Junction | NetNode.Flags.Bend) && !lessThan140) {
                         t1 = Mathf.Max(t1, t2);
                     }
                     if (flags.IsFlagSet(NetNode.Flags.Outside)) {
@@ -915,7 +933,7 @@ namespace KianCommons.StockCode {
                         Vector2 rightup = new Vector2(mapSize, mapSize);
                         Vector2 rightdown = new Vector2(mapSize, 0f - mapSize);
                         if (sideBezierXZ.Intersect(leftdown, leftup, out var t_temp, out var _, 6)) {
-                            t1 = Mathf.Max(t1, t_temp);
+                            t1 = Mathf.Max(t1, b: t_temp);
                         }
                         if (sideBezierXZ.Intersect(leftup, rightup, out t_temp, out _, 6)) {
                             t1 = Mathf.Max(t1, t_temp);
@@ -965,7 +983,8 @@ namespace KianCommons.StockCode {
                     cornerPos = sideBezier.Position(t1);
                     cornerPos.y = startPos.y;
                 }
-            } else if (flags.IsFlagSet(NetNode.Flags.Junction) && info.m_minCornerOffset >= 0.01f) {
+            }
+            else if (flags.IsFlagSet(NetNode.Flags.Junction) && info.m_minCornerOffset >= 0.01f) {
                 rightSideDir = Vector3.Cross(endDir, Vector3.up).normalized;
                 sideBezier.d = endPos - rightSideDir * sideScale;
                 sideBezier2.d = endPos + rightSideDir * sideScale;
@@ -1002,7 +1021,7 @@ namespace KianCommons.StockCode {
                 cornerPos.y = startPos.y;
             }
             if (heightOffset && startNodeID != 0) {
-                cornerPos.y += startNodeID.ToNode().m_heightOffset * 0.015625f /* some constant used in terrain manager.*/; 
+                cornerPos.y += startNodeID.ToNode().m_heightOffset * (1f/64); 
             }
         }
 
