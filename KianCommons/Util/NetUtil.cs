@@ -16,7 +16,7 @@ namespace KianCommons {
     }
 
     public static class NetUtil {
-        public static Dictionary<string, int> kTags = ReflectionHelpers.GetFieldValue<NetInfo>("kTags") as Dictionary<string, int>;
+        public static Dictionary<string, int> kTags = ReflectionHelpers.GetFieldValue<DynamicFlags<NetInfo>>("kTags") as Dictionary<string, int>;
 
         /// <summary>
         /// WARNING: low performance!
