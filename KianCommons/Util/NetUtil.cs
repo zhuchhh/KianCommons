@@ -21,10 +21,10 @@ namespace KianCommons {
         /// <summary>
         /// WARNING: low performance!
         /// </summary>
-        public static string[] GetTags(DynamicFlags flags) {
+        public static string[] GetTags(DynamicFlags<NetInfo> flags) {
             List<string> tags = new();
             foreach (string tag in kTags.Keys) {
-                var flag = NetInfo.GetFlags(new[] { tag });
+                var flag = DynamicFlags<NetInfo>.GetFlags(new[] { tag });
                 if (!(flag & flags).IsEmpty) {
                     tags.Add(tag);
                 }
